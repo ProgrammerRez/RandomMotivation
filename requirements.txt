@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+langchain-ollama
+langchain-groq
+langchain-core
+langchain-community
+langgraph
+python-dotenv
+passlib[bcrypt]
