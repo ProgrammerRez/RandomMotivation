@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel
 
 
@@ -11,3 +12,13 @@ class Response(BaseModel):
     content: str
     tokens: int
 
+
+# 3. User Data
+class User(BaseModel):
+    username: str
+    email: str 
+
+# 4. Token
+class Token(BaseModel):
+    access_token: str
+    token_type: str

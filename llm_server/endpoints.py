@@ -1,11 +1,14 @@
-import asyncio
 import os
 
+import uvicorn as uv
 from dotenv import load_dotenv
-from fastapi import APIRouter
+from fastapi import APIRouter, FastAPI, Depends
 from langchain_groq import ChatGroq
 from langchain_ollama import ChatOllama
 from schema import Query, Response
+
+from authentication import router as login_router
+from authentication import verify_tokens
 
 load_dotenv()
 
@@ -25,7 +28,7 @@ if os.getenv("GROQ_API_KEY", default="") != "":
 
 # 1. Local Endpoint 
 @router.post("/local_chat/", tags=['chat_session'])
-async def local_chat(query: Query) -> Response:
+async def local_chat(query: Query, user=Depends(verify_tokens)) -> Response:
     result = await local_llm.ainvoke(query.query)
     response = Response(**{  # noqa: PIE804
                         "content":result.content, 
@@ -34,8 +37,8 @@ async def local_chat(query: Query) -> Response:
     return response
 
 # 2. Online Endpoint
-@router.post("/online_chat", tags=['chat_session'])
-async def online_chat(query: Query) -> Response:
+@router.post("/online_chat", tags=['chat_session'], )
+async def online_chat(query: Query, user=Depends(verify_tokens)) -> Response:
     result = await online_llm.ainvoke(query.query)
     response = Response(**{  # noqa: PIE804
                         "content":result.content, 
@@ -47,5 +50,8 @@ async def online_chat(query: Query) -> Response:
 
 
 if __name__=='__main__':
-    test_query = Query(**{"query":"Hello"})  # noqa: PIE804
-    print(asyncio.run(local_chat(test_query)))
+    
+    app = FastAPI()
+    app.include_router(router)
+    app.include_router(login_router)
+    uv.run(app=app)
