@@ -36,7 +36,7 @@ async def local_chat(query: Query, user=Depends(verify_tokens)) -> Response:
                         })
     return response
 
-# 2. Online Endpoint
+# 2. Online Endpoint (# TODO: Add a way to include API Key)
 @router.post("/online_chat", tags=['chat_session'], )
 async def online_chat(query: Query, user=Depends(verify_tokens)) -> Response:
     result = await online_llm.ainvoke(query.query)
