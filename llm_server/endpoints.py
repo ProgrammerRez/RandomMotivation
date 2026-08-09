@@ -1,14 +1,13 @@
 import os
 
 import uvicorn as uv
+from authentication import router as login_router
+from authentication import verify_tokens
 from dotenv import load_dotenv
-from fastapi import APIRouter, FastAPI, Depends
+from fastapi import APIRouter, Depends, FastAPI
 from langchain_groq import ChatGroq
 from langchain_ollama import ChatOllama
 from schema import Query, Response
-
-from authentication import router as login_router
-from authentication import verify_tokens
 
 load_dotenv()
 
@@ -20,7 +19,7 @@ local_llm = ChatOllama(model="tinyllama:latest")
 
 if os.getenv("GROQ_API_KEY", default="") != "":
     online_llm = ChatGroq(model='llama-3.1-8b-instant',
-    api=os.getenv("GROQ_API_KEY", default=""))
+    api_key=os.getenv("GROQ_API_KEY", default=""))
 
 
 
