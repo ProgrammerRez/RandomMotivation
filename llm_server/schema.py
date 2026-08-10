@@ -22,3 +22,18 @@ class UserData(TypedDict):
     password_hash : str
     created_at: Optional[datetime]
     updated_at: Optional[datetime]
+
+# Used for Signing In
+class UserSignIn(TypedDict):
+    email: str
+    password_hash: str
+
+# Used for Token Data
+class UserTokenData(TypedDict):
+    email: str
+    exp: Optional[datetime]
+
+# Token Object
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"

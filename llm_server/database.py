@@ -1,21 +1,6 @@
-import os
-
 import mariadb
-from dotenv import load_dotenv
 from schema import UserData
 
-import asyncio
-
-
-# Loading System Variables
-load_dotenv()
-
-host = os.getenv("HOST","")
-port = int(os.getenv("PORT",""))
-database = os.getenv("DATABASE","")
-table = os.getenv("USERS_TABLE","")
-user = os.getenv("USER","")
-password = os.getenv("PASSWORD","")
 
 # Creating a Portable object for the database
 class DB:
@@ -107,12 +92,14 @@ class DB:
             raise Exception(f"Unable to find user data: {e}")  # noqa: TRY002
         return None
 
+    # Closes all active connections to the database
     async def close_connection(self):
-        if self.cursor:
-            self.cursor.close()
-        if self.conn:
-            self.conn.close()
+        if self.cursor and self.conn:
+            await self.cursor.close()
+            await self.conn.close()
+            print("All active connections closed")
+        else:
+            print("No active connections")
+        
 
 
-
-    

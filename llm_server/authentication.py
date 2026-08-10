@@ -1,82 +1,116 @@
-import asyncio
 import os
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from database import add_user_data, user_exists
+from database import DB
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from schema import Token, User, UserData
+from fastapi.security import OAuth2PasswordBearer
+from schema import Token, UserData, UserSignIn, UserTokenData
 
-load_dotenv(".env")
+# Loading System Variables
+load_dotenv()
 
-# Loading Environment Variables
-SECRET_KEY = os.getenv("SECRET_KEY", "")
-ALGORITHM = os.getenv("ALGORITHM","")
-ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES",30))
-
-# Starting the Router
-router = APIRouter()
-
-# Setting up the password bearer on the login url
-oauth_2_schema = OAuth2PasswordBearer(tokenUrl='login')
-
-# Creates tokens for users
-async def create_tokens(data: User) -> Token:
-
-    to_encode = data.model_dump()
-
-    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_MINUTES)
-    print(expire)
-    print(datetime.now(timezone.utc))
-
-    to_encode["exp"] = int(expire.timestamp())
-    print(datetime.now(timezone.utc).timestamp())
-    print(to_encode['exp'])
+host = os.getenv("HOST","")
+port = int(os.getenv("PORT",""))
+database = os.getenv("DATABASE","")
+user = os.getenv("USER","")
+password = os.getenv("PASSWORD","")
 
 
+SECRET_KEY = os.getenv("SECRET_KEY", "your-super-secret-key-change-this")
+ALGORITHM = "HS256"
 
-    encoded_token = jwt.encode(to_encode, SECRET_KEY, ALGORITHM)
+# OAUTH scheme
+oauth2scheme = OAuth2PasswordBearer(tokenUrl="/login")
+
+# Connecting the Database
+db = DB(host, port, database, user, password)
+
+# Setting up the router
+auth_router = APIRouter()
+
+# Utility Function for Verifying Incoming string data
+def verify_string(string: str):
+    return string.strip() != ""
+
+def verify_email(email: str) -> bool:
+    cleaned = email.strip()
+    return bool(cleaned and "@" in cleaned and cleaned.endswith(".com"))
+
+# Sign up endpoint
+@auth_router.post("/signup", tags=['authenticaion'])
+async def signup(data: UserData) -> bool:
+    try:
+    # Connecting to the database
+        await db.connect()
+
+        if not (
+                verify_string(data['username']) and 
+                verify_email(data['email']) and 
+                verify_string(data['password_hash'])
+                ):
+
+            raise HTTPException(status_code=403, detail="Bad Field Input")
+
+        existing_user = await db.find_users(data['email'])
+        if existing_user:
+            raise HTTPException(status_code=409, detail="Already have an account")
+        
+        _ = await db.add_user_data(data)
+
+    finally:
+        await db.close_connection()
     
-    await add_user_data(UserData(
-        username = data.username,
-        expires_at = expire,
-        token = encoded_token
-    ))
-
-    return {
-        "access_token":encoded_token,
-        "expiry": expire
-        }
-
-# Verifies tokens for users
-async def verify_tokens(token: str = Depends(oauth_2_schema)):
-    try: 
-        payload = jwt.decode(token, SECRET_KEY, ALGORITHM)
-        return payload
-    except Exception as e:
-        raise HTTPException(status_code=401, detail="Invalid Token: " + e)
+    return True
 
 
-# Login endpoint used to verify users
-@router.post("/login", tags=['authentication'])
-async def login(user: OAuth2PasswordRequestForm = Depends()):
+
+# Login Endpoint 
+@auth_router.post("/login", tags=['authentication'])
+async def login(data: UserSignIn) -> Token | None:
+    try:
+        # Connecting to the database
+        await db.connect()
+
+        if not(
+            verify_email(data['email']) and 
+            verify_string(data['password_hash'])
+            ):
+
+            raise HTTPException(status_code=403, detail="Bad Field Input")
+        
+        stored_data = await db.find_users(data['email'])
+        password = data['password_hash'].strip()
+
+        if not stored_data or password != stored_data[3]:
+            raise HTTPException(status_code=401, detail="Invalid Credentials")
+        
+        access_token = create_token(data=UserTokenData({"email":stored_data[2]}))
+        return Token(**{"access_token": access_token, "token_type": "bearer"})
+
+    finally:
+        await db.close_connection()
     
-    exists = await user_exists(User(username=user.username))
-
-    if exists:
-        token = await create_tokens(User(username=user.username))
-        return {
-            "access_token": token['access_token'],
-            "token_type": "bearer"
-        }
-    else:
-        raise HTTPException(status_code=403, detail="Unidentified Request")
+    return None
 
 
-if __name__=='__main__':
-    test_user = User(username="test_user")
-    data = asyncio.run(login(OAuth2PasswordRequestForm(username='user1', password='')))
 
-    # print(asyncio.run(verify_tokens(data['access_token'])))
+# Token Creation
+def create_token(data: UserTokenData, expires: timedelta = timedelta(days=1)):
+    to_encode = data
+    expire = datetime.now(timezone.utc) + expires
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+# Token Verification
+async def verify_tokens(token: str = Depends(oauth2scheme)) -> str | None:
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        email: str = payload.get("email")
+        if email is None or not verify_email(email):
+            return 
+        return email
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Token Verification failed or expired")
+    

@@ -1,8 +1,7 @@
 import os
 
 import uvicorn as uv
-from authentication import router as login_router
-from authentication import verify_tokens
+from authentication import auth_router, verify_tokens
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI
 from langchain_groq import ChatGroq
@@ -26,8 +25,8 @@ if os.getenv("GROQ_API_KEY", default="") != "":
 # Step 2 : Defining the Endpoints
 
 # 1. Local Endpoint 
-@router.post("/local_chat/", tags=['chat_session'])
-async def local_chat(query: Query, user=Depends(verify_tokens)) -> Response:
+@router.post("/local_chat", tags=['chat_session'])
+async def local_chat(query: Query, username:str = Depends(verify_tokens)) -> Response:
     result = await local_llm.ainvoke(query.query)
     response = Response(**{  # noqa: PIE804
                         "content":result.content, 
@@ -36,8 +35,8 @@ async def local_chat(query: Query, user=Depends(verify_tokens)) -> Response:
     return response
 
 # 2. Online Endpoint (# TODO: Add a way to include API Key)
-@router.post("/online_chat", tags=['chat_session'], )
-async def online_chat(query: Query, user=Depends(verify_tokens)) -> Response:
+@router.post("/online_chat", tags=['chat_session'])
+async def online_chat(query: Query, username:str = Depends(verify_tokens)) -> Response:
     result = await online_llm.ainvoke(query.query)
     response = Response(**{  # noqa: PIE804
                         "content":result.content, 
@@ -52,5 +51,5 @@ if __name__=='__main__':
     
     app = FastAPI()
     app.include_router(router)
-    app.include_router(login_router)
+    app.include_router(auth_router)
     uv.run(app=app)
