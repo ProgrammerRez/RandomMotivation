@@ -10,5 +10,5 @@ passlib[bcrypt]
 pwdlib[argon2]
 PyJWT
 jose
-mariadb
+mariadb == 2.0.0rc2
 python-multipart

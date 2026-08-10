@@ -1,93 +1,118 @@
-"""
-
-# TODO: 1. Fix the database calls
-# TODO: 2. Add a sign in endpoint
-# TODO: 3. Work on Making Consistent Schema changes.
-
-"""
-
-
-
-import asyncio
-from datetime import datetime, timezone
+import os
 
 import mariadb
-from schema import User, UserData
+from dotenv import load_dotenv
+from schema import UserData
+
+import asyncio
 
 
-# 1. Connects to the Maria DB Database
-def init_database():
-    try:
-        conn = mariadb.connect(
-            host = "localhost",
-            port = 3306,
-            database = "llm_server_data",
-            user = "programmerrez",
-            password = "23185212",
-        )
-        return conn, conn.cursor()
-    except mariadb.Error:
-        print("Unable to connect to database")
-        return None, None
+# Loading System Variables
+load_dotenv()
 
-# 2. Adds user data to the database
-async def add_user_data(data: UserData):
+host = os.getenv("HOST","")
+port = int(os.getenv("PORT",""))
+database = os.getenv("DATABASE","")
+table = os.getenv("USERS_TABLE","")
+user = os.getenv("USER","")
+password = os.getenv("PASSWORD","")
 
-    conn, cursor = init_database()
+# Creating a Portable object for the database
+class DB:
+    # Initializing Database Connection
+    def __init__(self, host, port, database, user, password) -> None:
+        self.host = host
+        self.port = port
+        self.database = database
+        self.user = user
+        self.password = password
 
-    try:
-        cursor.execute("""
-        INSERT INTO user_data (username, expires_at, token)
-        VALUES (?,?,?)""", (data.username, data.expires_at, data.token))
-
-        conn.commit()
-
-        print("Added User Data to DB")
-    except mariadb.Error as e:
-        print(e)
     
-    cursor.close()
-    conn.close()
+    async def connect(self):
+        try: 
+            uri = f"mariadb://{self.user}:{self.password}@{self.host}:{self.port}/{self.database}"
+            
+            # Establish async connection
+            self.conn = await mariadb.asyncConnect(uri)
+            self.cursor = self.conn.cursor()
+            print("Async Database Connection Established")
+        except mariadb.Error as e:
+            raise("Unable to establish connection with database: " + e)
+        
 
-# 3. Checks if user exists in the database
-async def user_exists(data: User):
-
-    conn, cursor = init_database()
-
-    try:
-
-        cursor.execute("SELECT * FROM user_data WHERE username = (?)",
-        [data.username])
-        data = cursor.fetchone()
-        if data:
+    # Adds user data in the database
+    async def add_user_data(self, data: UserData) -> bool:
+        try:
+            await self.cursor.execute("""
+                INSERT INTO users (username, email, password_hash)
+                VALUES (?,?,?)
+                """, 
+                (data['username'], data['email'], data['password_hash'])
+                )
+            await self.conn.commit()
+            print(f"Successfully added {data['username']} to the database")
             return True
+        except (mariadb.Error) as e:
+            raise Exception(f"Unable to add user data: {e}")  # noqa: TRY002
+        return False
+    
+    # Update User Data
+    async def update_user_data(self, old_data: UserData, new_data: UserData) -> bool:
+        try: 
+            await self.cursor.execute("""
+                UPDATE users
+                SET username = ?,
+                    email = ?,
+                    password_hash = ?
+                WHERE username = ?
+            """,
+            (new_data['username'], new_data['email'], new_data['password_hash'], old_data['username'])
+            )
+            await self.conn.commit()
+            print(f"Updated user {old_data['username']} to {new_data['username']}")
+            return True
+        except (mariadb.Error) as e:
+            raise Exception(f"Unable to update user data: {e}")  # noqa: TRY002
+        return False
 
-    except mariadb.Error as e:
-        print(e)
+    # Deletes User Data
+    async def delete_user_data(self, data: UserData) -> bool:
+        try:
+            await self.cursor.execute("""
+                DELETE FROM users
+                WHERE username = ?
+                """, 
+                ([data['username']])
+                )
+            await self.conn.commit()
+            print(f"Successfully deleted {data['username']} from the database")
+            return True
+        except (mariadb.Error) as e:
+            raise Exception(f"Unable to add user data: {e}")  # noqa: TRY002
+        return False
 
-    cursor.close()
-    conn.close()
+    # Find Users to Log them in
+    async def find_users(self, email: str) -> UserData | None:
+        try:
+            await self.cursor.execute("""
+                SELECT * FROM users
+                WHERE email = ?
+                """, 
+                ([email])
+                )
+            data = await self.cursor.fetchone()
+            print(f"Successfully retrived {email} from the database")
+            return data
+        except (mariadb.Error) as e:
+            raise Exception(f"Unable to find user data: {e}")  # noqa: TRY002
+        return None
 
-    return False
+    async def close_connection(self):
+        if self.cursor:
+            self.cursor.close()
+        if self.conn:
+            self.conn.close()
 
 
-
-
-if __name__ == '__main__':
-    conn, cursor = init_database()
-
-    test_user = UserData(
-        username="user1",
-        email="email2",
-        expires_at = datetime.now(timezone.utc),
-        token="test_token 1"
-    )
-
-    asyncio.run(add_user_data(test_user, cursor, conn))
 
     
-    print(asyncio.run(user_exists(test_user, cursor)))
-
-
-    cursor.close()
-    conn.close()
