@@ -1,5 +1,5 @@
 import mariadb
-from schema import UserData
+from schemas.schemas import UserData
 
 
 # Creating a Portable object for the database

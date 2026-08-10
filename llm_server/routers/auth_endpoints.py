@@ -1,12 +1,10 @@
 import os
-from datetime import datetime, timedelta, timezone
 
-import jwt
-from database import DB
+from database.database import DB
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import OAuth2PasswordBearer
-from schema import Token, UserData, UserSignIn, UserTokenData
+from fastapi import APIRouter, HTTPException
+from schemas.schemas import Token, UserData, UserSignIn, UserTokenData
+from services.auth import create_token, verify_email, verify_string
 
 # Loading System Variables
 load_dotenv()
@@ -17,29 +15,14 @@ database = os.getenv("DATABASE","")
 user = os.getenv("USER","")
 password = os.getenv("PASSWORD","")
 
+# Setting up auth router
+AuthRouter = APIRouter()
 
-SECRET_KEY = os.getenv("SECRET_KEY", "your-super-secret-key-change-this")
-ALGORITHM = "HS256"
-
-# OAUTH scheme
-oauth2scheme = OAuth2PasswordBearer(tokenUrl="/login")
-
-# Connecting the Database
+# Setting up Database
 db = DB(host, port, database, user, password)
 
-# Setting up the router
-auth_router = APIRouter()
-
-# Utility Function for Verifying Incoming string data
-def verify_string(string: str):
-    return string.strip() != ""
-
-def verify_email(email: str) -> bool:
-    cleaned = email.strip()
-    return bool(cleaned and "@" in cleaned and cleaned.endswith(".com"))
-
 # Sign up endpoint
-@auth_router.post("/signup", tags=['authenticaion'])
+@AuthRouter.post("/signup", tags=['authenticaion'])
 async def signup(data: UserData) -> bool:
     try:
     # Connecting to the database
@@ -67,7 +50,7 @@ async def signup(data: UserData) -> bool:
 
 
 # Login Endpoint 
-@auth_router.post("/login", tags=['authentication'])
+@AuthRouter.post("/login", tags=['authentication'])
 async def login(data: UserSignIn) -> Token | None:
     try:
         # Connecting to the database
@@ -87,30 +70,9 @@ async def login(data: UserSignIn) -> Token | None:
             raise HTTPException(status_code=401, detail="Invalid Credentials")
         
         access_token = create_token(data=UserTokenData({"email":stored_data[2]}))
-        return Token(**{"access_token": access_token, "token_type": "bearer"})
+        return Token(**{"access_token": access_token, "token_type": "bearer"})  # noqa: PIE804
 
     finally:
         await db.close_connection()
     
     return None
-
-
-
-# Token Creation
-def create_token(data: UserTokenData, expires: timedelta = timedelta(days=1)):
-    to_encode = data
-    expire = datetime.now(timezone.utc) + expires
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-# Token Verification
-async def verify_tokens(token: str = Depends(oauth2scheme)) -> str | None:
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("email")
-        if email is None or not verify_email(email):
-            return 
-        return email
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=401, detail="Token Verification failed or expired")
-    

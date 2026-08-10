@@ -1,17 +1,15 @@
 import os
 
-import uvicorn as uv
-from authentication import auth_router, verify_tokens
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends
 from langchain_groq import ChatGroq
 from langchain_ollama import ChatOllama
-from schema import Query, Response
+from schemas.schemas import Query, Response
+from services.auth import verify_tokens
 
 load_dotenv()
 
-
-router = APIRouter()
+ChatRouter = APIRouter()
 
 # Step 1: Declaring the llm sessions to avoid hogging up resources
 local_llm = ChatOllama(model="tinyllama:latest")
@@ -25,7 +23,7 @@ if os.getenv("GROQ_API_KEY", default="") != "":
 # Step 2 : Defining the Endpoints
 
 # 1. Local Endpoint 
-@router.post("/local_chat", tags=['chat_session'])
+@ChatRouter.post("/local_chat", tags=['chat_session'])
 async def local_chat(query: Query, username:str = Depends(verify_tokens)) -> Response:
     result = await local_llm.ainvoke(query.query)
     response = Response(**{  # noqa: PIE804
@@ -34,22 +32,14 @@ async def local_chat(query: Query, username:str = Depends(verify_tokens)) -> Res
                         })
     return response
 
-# 2. Online Endpoint (# TODO: Add a way to include API Key)
-@router.post("/online_chat", tags=['chat_session'])
+# 2. Online Endpoint 
+@ChatRouter.post("/online_chat", tags=['chat_session'])
 async def online_chat(query: Query, username:str = Depends(verify_tokens)) -> Response:
-    result = await online_llm.ainvoke(query.query)
-    response = Response(**{  # noqa: PIE804
-                        "content":result.content, 
-                        "tokens":result.usage_metadata['total_tokens']
-                        })
-    
+    if online_llm:
+        result = await online_llm.ainvoke(query.query)
+        response = Response(**{  # noqa: PIE804
+                            "content":result.content, 
+                            "tokens":result.usage_metadata['total_tokens']
+                            })
     return response
 
-
-
-if __name__=='__main__':
-    
-    app = FastAPI()
-    app.include_router(router)
-    app.include_router(auth_router)
-    uv.run(app=app)
