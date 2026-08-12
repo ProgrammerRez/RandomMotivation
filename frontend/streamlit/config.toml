@@ -1,0 +1,5 @@
+[client]
+"none"             # : In the browser, Streamlit displays generic exception
+#                  messages. Deprecation warnings, full exception
+#                  messages, associated tracebacks, and exception types
+#                  will only print to the console.`

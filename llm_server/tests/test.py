@@ -35,7 +35,7 @@ def test_full_flow():
         print(f"   Status: {login_res.status_code}")
         
         if login_res.status_code != 200:
-            print(f"   ❌ Login failed: {login_res.text}")
+            print(f"Login failed: {login_res.text}")
             return
             
         token_data = login_res.json()

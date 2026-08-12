@@ -76,3 +76,39 @@ async def login(data: UserSignIn) -> Token | None:
         await db.close_connection()
     
     return None
+
+
+
+# Find Users Endpoint
+@AuthRouter.post("/find_users", tags=['authentication'])
+async def find_users(data: UserSignIn) -> UserData | None:
+    try:
+        # Connecting to the database
+        await db.connect()
+
+        print(data)
+        if not(
+            verify_email(data['email']) and 
+            verify_string(data['password_hash'])
+            ):
+
+            raise HTTPException(status_code=403, detail="Bad Field Input")
+        
+        stored_data = await db.find_users(data['email'])
+        password = data['password_hash'].strip()
+
+        if not stored_data or password != stored_data[3]:
+            raise HTTPException(status_code=401, detail="Invalid Credentials")
+        
+        return {
+            "username": stored_data[1],
+            "email": stored_data[2],
+            "password_hash": stored_data[3],
+            "created_at": stored_data[4],
+            "updated_at": stored_data[5]
+            }
+
+    finally:
+        await db.close_connection()
+    
+    return None
