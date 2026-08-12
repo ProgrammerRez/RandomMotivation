@@ -1,3 +1,4 @@
+from typing import Literal
 from datetime import datetime
 from typing import Optional, TypedDict
 
@@ -37,3 +38,10 @@ class UserTokenData(TypedDict):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+# Health Info
+class HealthReply:
+    health: Literal["good", "bad"]
+    database_status: str
+    local_offload_status: str
+    online_offload_status: str
