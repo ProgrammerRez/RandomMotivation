@@ -29,11 +29,7 @@ def test_full_flow():
         print(f"   Status: {signup_res.status_code}")
         print(f"   Response: {signup_res.json()}")
         
-        # 409 means user already exists from a previous run, which is okay
-        if signup_res.status_code not in (200, 409):
-            print("   ⚠️ Signup failed. Aborting test.")
-            return
-
+        
         print("\n2. Testing JSON Login...")
         login_res = client.post("/login", json=LOGIN_DATA)
         print(f"   Status: {login_res.status_code}")
@@ -66,10 +62,10 @@ def test_full_flow():
         
         print(f"   Status: {chat_res.status_code}")
         if chat_res.status_code == 200:
-            print("   ✅ Protected route response:")
+            print("   Protected route response:")
             print(f"   {chat_res.json()}")
         else:
-            print(f"   ❌ Protected route call failed: {chat_res.text}")
+            print(f"   Protected route call failed: {chat_res.text}")
 
 if __name__ == "__main__":
     test_full_flow()

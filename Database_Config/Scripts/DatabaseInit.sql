@@ -13,4 +13,6 @@ CREATE TABLE users (
 
 DESCRIBE users;
 
+SELECT * FROM users;
+
 

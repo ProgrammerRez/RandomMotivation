@@ -12,3 +12,4 @@ PyJWT
 jose
 mariadb == 2.0.0rc2
 python-multipart
+streamlit
