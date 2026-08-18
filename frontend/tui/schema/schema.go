@@ -24,7 +24,7 @@ type TokenDetails struct{
 
 // Sign up Request to sign up Endpoint
 type SignUp struct{
-	Username string
+	Username string 
 	Email string
 	PasswordHash string
 	CreatedAt *time.Time 
