@@ -9,13 +9,16 @@ from services.auth import verify_tokens
 
 load_dotenv()
 
+LOCAL_MODEL: str = os.getenv("LOCAL_MODEL", "")
+ONLINE_MODEL: str = os.getenv("ONLINE_MODEL", "")
+
 ChatRouter = APIRouter()
 
 # Step 1: Declaring the llm sessions to avoid hogging up resources
-local_llm = ChatOllama(model="tinyllama:latest")
+local_llm = ChatOllama(model=LOCAL_MODEL)
 
 if os.getenv("GROQ_API_KEY", default="") != "":
-    online_llm = ChatGroq(model='llama-3.1-8b-instant',
+    online_llm = ChatGroq(model=ONLINE_MODEL,
     api_key=os.getenv("GROQ_API_KEY", default=""))
 
 
