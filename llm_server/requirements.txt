@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+langchain-ollama
+langchain-groq
+langchain-core
+langchain-community
+langgraph
+python-dotenv
+passlib[bcrypt]
+pwdlib[argon2]
+PyJWT
+jose
+mariadb == 2.0.0rc2
+python-multipart
+streamlit

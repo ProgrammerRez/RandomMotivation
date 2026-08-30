@@ -91,4 +91,4 @@ async def model_change(request: ModelChange, username: str = Depends(verify_toke
             return f"Model Change Sucessful: {request.model}"
         raise HTTPException(status_code=404, detail=f"Model Not Found. Available online models: {ollama_models}")
 
-    raise HTTPException(status_code=404, detail=f"Model Not Found. Here are the available models: {suggesstions}")
+    raise HTTPException(status_code=404, detail="Model Change Failed")
