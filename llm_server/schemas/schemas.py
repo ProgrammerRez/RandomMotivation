@@ -1,9 +1,20 @@
+from typing_extensions import List
 from typing import Literal
 from datetime import datetime
 from typing import Optional, TypedDict
 
 from pydantic import BaseModel
 
+
+# Available Models
+class AvailModels(BaseModel):
+    local_models: List[str]
+    online_models: List[str]
+
+# Model Change
+class ModelChange(BaseModel):
+    model: str
+    offload: Literal['online', 'local']
 
 # LLM Query
 class Query(BaseModel):

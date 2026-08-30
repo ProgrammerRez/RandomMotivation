@@ -8,49 +8,66 @@ from dotenv import load_dotenv
 
 load_dotenv(".env")
 
-BASE_URL = os.getenv("BASE_URL","")
+BASE_URL = os.getenv("BASE_URL", "")
 
-# Setting the main configuration
 st.set_page_config(
     page_title='Auth Page',
     layout="wide"
 )
+
+# Safe session state initialization
+if 'nav_map' not in st.session_state:
+    st.session_state['nav_map'] = {'chat': 'pages/chat.py', 'auth': 'main.py'}
 
 nav_map = st.session_state['nav_map']
 
 st.title("Welcome to the UI for the LLM Server")
 st.info("Choose from the options below:")
 
-# Initialize session state for dialog management
 if "active_dialog" not in st.session_state:
     st.session_state.active_dialog = None
 
-def handle_submission(auth_type, data):
-    with httpx.Client(base_url=BASE_URL, timeout=10.0) as client:
-        if auth_type == "login":
-            login_res = client.post("/login", json=data)
-            if login_res.status_code != 200:
-                st.error(f"Login Failed {login_res.text}")
-            else:
-                st.success("Log In Successful!!!!!")
-                user_data = client.post("/find_users", json=data)
-                if user_data.status_code != 200:
-                    st.error(f"Data Retrieval Failed {user_data.text}")
-                return login_res.json()['access_token'], user_data.json()
 
-            
-            
-        else:
-            signup_res = client.post("/signup", json=data) 
-            if signup_res.status_code != 200:
-                st.error(f"Sign Up Failed {signup_res.text}")
-            else:
-                st.success("Sign In Successful!!!!!")
+def handle_submission(auth_type, data):
+    try:
+        with httpx.Client(base_url=BASE_URL, timeout=10.0) as client:
+            if auth_type == "login":
+                login_res = client.post("/login", json=data)
+                if login_res.status_code != 200:
+                    st.error(f"Login Failed: {login_res.text}")
+                    return None, None
+                
+                token = login_res.json().get('access_token', '')
+                headers = {"Authorization": f"Bearer {token}"}
+                user_data_res = client.post("/find_users", json=data, headers=headers)
+                
+                if user_data_res.status_code != 200:
+                    st.error(f"Data Retrieval Failed: {user_data_res.text}")
+                    return None, None
+
+                st.success("Log In Successful!")
+                return token, user_data_res.json()
+
+            elif auth_type == "signup":
+                signup_res = client.post("/signup", json=data) 
+                if signup_res.status_code != 200:
+                    st.error(f"Sign Up Failed: {signup_res.text}")
+                    return False
+                
+                st.success("Sign Up Successful!")
                 return True
+                
+    except Exception as e:
+        st.error(f"Connection Error: {str(e)}")
+        if auth_type == "login":
+            return None, None
         return False
 
+    if auth_type == "login":
+        return None, None
+    return False
 
-# Define the dialog using st.dialog
+
 @st.dialog("Account Details")
 def show_auth_dialog():
     auth_type = st.session_state.active_dialog
@@ -61,14 +78,16 @@ def show_auth_dialog():
         password = st.text_input("Password", type='password', key="login_password")
         
         if st.button("Submit Login"):
-            st.session_state['access_token'], st.session_state['user_data'] = handle_submission(auth_type, 
-                            {
-                            "email": email,
-                            "password_hash": password
-                            }
+            token, user_data = handle_submission(
+                auth_type, 
+                {"email": email, "password_hash": password}
             )
-            if st.session_state['access_token'] != "" and st.session_state['user_data'] != {}:
-                st.switch_page(nav_map['chat'])
+            
+            if token and user_data:
+                st.session_state['access_token'] = token
+                st.session_state['user_data'] = user_data
+                st.session_state.active_dialog = None
+                st.switch_page(nav_map.get('chat', 'pages/chat.py'))
 
     elif auth_type == "signup":
         st.subheader("Create a new account")
@@ -79,19 +98,20 @@ def show_auth_dialog():
         if st.button("Submit Sign Up"):
             now_iso: str = datetime.now(timezone.utc).isoformat()
             data: dict[str, str] = {
-                    "username": username,
-                    "email": email,
-                    "password_hash": password,
-                    "created_at": now_iso,
-                    "updated_at": now_iso
-                    }
+                "username": username,
+                "email": email,
+                "password_hash": password,
+                "created_at": now_iso,
+                "updated_at": now_iso
+            }
             success = handle_submission(auth_type, data)
             if success:
-                st.info("Now kindly login to the app")
-                time.sleep(5)
-            st.rerun()
+                st.info("Account created! Please log in.")
+                time.sleep(1.5)
+                st.session_state.active_dialog = "login"
+                st.rerun()
 
-# Main page buttons
+
 col1, col2 = st.columns(2)
 
 with col1:
@@ -104,6 +124,5 @@ with col2:
         st.session_state.active_dialog = "signup"
         st.rerun()
 
-# Trigger the dialog to render if active state is set
 if st.session_state.active_dialog is not None:
     show_auth_dialog()

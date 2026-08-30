@@ -22,7 +22,7 @@ AuthRouter = APIRouter()
 db = DB(host, port, database, user, password)
 
 # Sign up endpoint
-@AuthRouter.post("/signup", tags=['authenticaion'])
+@AuthRouter.post("/signup", tags=['authentication'])
 async def signup(data: UserData) -> bool:
     try:
     # Connecting to the database
@@ -72,10 +72,13 @@ async def login(data: UserSignIn) -> Token | None:
         access_token = create_token(data=UserTokenData({"email":stored_data[2]}))
         return Token(**{"access_token": access_token, "token_type": "bearer"})  # noqa: PIE804
 
+    except Exception as e:
+        print(e)
+    
     finally:
         await db.close_connection()
     
-    return None
+    return None 
 
 
 
