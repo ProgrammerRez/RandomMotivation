@@ -1,0 +1,5 @@
+debug 2026/08/28 21:24:40 Failed to unmarshal JSON response: json: Unmarshal(non-pointer schema.LoginResponse)
+debug 2026/08/30 12:47:27 Failed to unmarshal JSON response: json: Unmarshal(non-pointer schema.LoginResponse)
+debug 2026/08/30 12:48:02 Failed to unmarshal JSON response: json: cannot unmarshal object into Go value of type bool
+debug 2026/08/30 13:16:59 Failed to unmarshal JSON response: json: cannot unmarshal object into Go value of type string
+debug 2026/08/30 13:18:39 Failed to unmarshal JSON response: json: cannot unmarshal object into Go value of type string
